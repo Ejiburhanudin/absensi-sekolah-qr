@@ -1,0 +1,31 @@
+{
+  "id": "/scanner",
+  "name": "Absensi Sekolah QR - Scanner",
+  "short_name": "Scanner Absensi",
+  "description": "Pemindai QR untuk pencatatan absensi sekolah.",
+  "start_url": "/scanner",
+  "scope": "/scanner",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/attendance-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/attendance-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/attendance-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
