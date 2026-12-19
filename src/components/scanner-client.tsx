@@ -1,5 +1,9 @@
 "use client";
 
+// PERBAIKAN A: harus diimpor PALING ATAS, sebelum library scanner dimuat,
+// agar BarcodeDetector bawaan Chrome (yang rusak) tidak dipakai.
+import "@/lib/disable-native-barcode";
+
 import dynamic from "next/dynamic";
 import {
   AlertTriangle,
@@ -34,10 +38,21 @@ import {
 
 const QRScanner = dynamic(
   async () => {
+    // PERBAIKAN B: pengaman tambahan, pastikan detector native tidak ada
+    // tepat sebelum library diimpor.
+    const browserWindow = window as unknown as { BarcodeDetector?: unknown };
+    try {
+      delete browserWindow.BarcodeDetector;
+    } catch {
+      // ignore
+    }
+    if (browserWindow.BarcodeDetector !== undefined) {
+      browserWindow.BarcodeDetector = undefined;
+    }
+
     const scannerModule = await import("@yudiel/react-qr-scanner");
     scannerModule.prepareZXingModule({
       overrides: {
-        // FIX 1: tipe eksplisit supaya tidak error "implicitly has an 'any' type"
         locateFile: (path: string, prefix: string) =>
           path.endsWith(".wasm") ? "/zxing_reader.wasm" : `${prefix}${path}`,
       },
@@ -248,7 +263,20 @@ function parseStudentId(payload: string): string | null {
   return parts[1];
 }
 
+// PERBAIKAN C: kenali error dari detector QR (bukan error kamera).
+function isBarcodeDetectorError(message: string): boolean {
+  const text = message.toLowerCase();
+  return (
+    text.includes("barcode detection service unavailable") ||
+    text.includes("barcodedetector")
+  );
+}
+
 function getCameraErrorMessage(kind: string, message: string): string {
+  if (isBarcodeDetectorError(message)) {
+    return "Pembaca QR bawaan browser tidak tersedia. Muat ulang halaman (Ctrl+Shift+R) lalu coba lagi.";
+  }
+
   switch (kind) {
     case "permission-denied":
       return "Izin kamera ditolak. Izinkan kamera untuk localhost di pengaturan situs Chrome, lalu pilih Coba lagi.";
@@ -391,18 +419,17 @@ export function ScannerClient({ isAdmin }: { isAdmin: boolean }) {
   const cameraDevices = useDevices().filter(
     (device) => device.kind === "videoinput",
   );
-  // FIX 2: pakai "ideal" (bukan "exact") supaya tidak OverconstrainedError
-  // pada webcam USB sederhana.
+  // "ideal" (bukan "exact") supaya tidak OverconstrainedError pada webcam USB.
   const cameraConstraints = useMemo<MediaTrackConstraints>(
-  () => ({
-    ...(cameraDeviceId
-      ? { deviceId: { ideal: cameraDeviceId } }
-      : { facingMode: { ideal: cameraFacing } }),
-    width: { ideal: 640 },
-    height: { ideal: 480 },
-  }),
-  [cameraDeviceId, cameraFacing],
-);
+    () => ({
+      ...(cameraDeviceId
+        ? { deviceId: { ideal: cameraDeviceId } }
+        : { facingMode: { ideal: cameraFacing } }),
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+    }),
+    [cameraDeviceId, cameraFacing],
+  );
   const cameraScannerRef = useRef<IScannerHandle>(null);
   const cameraFallbackTriedRef = useRef(false);
   const wedgeInputRef = useRef<HTMLInputElement>(null);
@@ -579,8 +606,8 @@ export function ScannerClient({ isAdmin }: { isAdmin: boolean }) {
     if (isAdmin) setReviewItems(body.review_items ?? []);
   }, [isAdmin]);
 
-  // FIX 3: activateCamera memakai "ideal", melepas stream dengan benar,
-  // dan memberi jeda supaya webcam USB sempat dilepas sebelum dibuka ulang.
+  // activateCamera memakai "ideal", melepas stream dengan benar, dan memberi
+  // jeda supaya webcam USB sempat dilepas sebelum dibuka ulang.
   const activateCamera = useCallback(async () => {
     setCameraError("");
     setCameraReady(false);
@@ -1292,6 +1319,17 @@ export function ScannerClient({ isAdmin }: { isAdmin: boolean }) {
                     constraints={cameraConstraints}
                     startTimeoutMs={10000}
                     onError={(error) => {
+                      // PERBAIKAN D: error dari detector QR bukan masalah
+                      // kamera. Jangan jalankan fallback kamera (yang hanya
+                      // me-restart stream); langsung tampilkan pesan jelas.
+                      if (isBarcodeDetectorError(error.message)) {
+                        console.error("Detector QR gagal:", error);
+                        setCameraError(
+                          getCameraErrorMessage(error.kind, error.message),
+                        );
+                        return;
+                      }
+
                       setCameraReady(false);
 
                       const recoverable = [
@@ -1301,8 +1339,8 @@ export function ScannerClient({ isAdmin }: { isAdmin: boolean }) {
                         "aborted",
                       ].includes(error.kind);
 
-                      // FIX 5: coba otomatis SEKALI dengan pengaturan yang
-                      // lebih longgar sebelum menampilkan error ke pengguna.
+                      // Coba otomatis SEKALI dengan pengaturan yang lebih
+                      // longgar sebelum menampilkan error ke pengguna.
                       if (recoverable && !cameraFallbackTriedRef.current) {
                         cameraFallbackTriedRef.current = true;
                         setCameraError("");

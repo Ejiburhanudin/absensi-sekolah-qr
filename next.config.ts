@@ -1,17 +1,24 @@
 import type { NextConfig } from "next";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseConnectSources = supabaseUrl
-  ? (() => {
-      const origin = new URL(supabaseUrl).origin;
-      const websocketOrigin = origin.replace(/^http/, "ws");
-      return [origin, websocketOrigin];
-    })()
-  : ["https://*.supabase.co", "wss://*.supabase.co"];
+const supabaseConnectSources = (() => {
+  if (!supabaseUrl) {
+    return ["https://*.supabase.co", "wss://*.supabase.co"];
+  }
+  try {
+    const origin = new URL(supabaseUrl).origin;
+    const websocketOrigin = origin.replace(/^http/, "ws");
+    return [origin, websocketOrigin];
+  } catch {
+    return ["https://*.supabase.co", "wss://*.supabase.co"];
+  }
+})();
+
 const developmentMediaSources =
-    process.env.NODE_ENV === "development"
-      ? " http: http://localhost:* http://127.0.0.1:*"
-      : "";
+  process.env.NODE_ENV === "development"
+    ? " http: http://localhost:* http://127.0.0.1:*"
+    : "";
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -22,7 +29,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   `connect-src 'self' ${supabaseConnectSources.join(" ")}`,
   "worker-src 'self' blob:",
-  `media-src 'self' blob: mediastream:${developmentMediaSources}`,
+  `media-src 'self' data: blob: mediastream:${developmentMediaSources}`,
   "frame-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
@@ -46,7 +53,8 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           {
             key: "Permissions-Policy",
-            value: "camera=(self), fullscreen=(self), geolocation=(), microphone=(), wake-lock=(self)",
+            value:
+              "camera=(self), fullscreen=(self), geolocation=(), microphone=(), wake-lock=(self)",
           },
         ],
       },

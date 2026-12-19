@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useActionState, useState } from "react";
 import { loginAction, type ActionResult } from "@/app/actions/auth";
 
 export function LoginForm() {
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [state, formAction, isPending] = useActionState<ActionResult | null, FormData>(
     loginAction,
     null,
@@ -49,15 +51,32 @@ export function LoginForm() {
         >
           Kata Sandi
         </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          placeholder="••••••••"
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
-        />
+        <div className="relative">
+          <input
+            id="password"
+            name="password"
+            type={passwordVisible ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            placeholder="••••••••"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 pr-11 text-sm text-foreground shadow-xs outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
+          />
+          <button
+            type="button"
+            aria-label={
+              passwordVisible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
+            }
+            aria-pressed={passwordVisible}
+            onClick={() => setPasswordVisible((visible) => !visible)}
+            className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {passwordVisible ? (
+              <EyeOff aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <Eye aria-hidden="true" className="h-4 w-4" />
+            )}
+          </button>
+        </div>
       </div>
 
       <button

@@ -7,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { signPayload } from "@/lib/qr/server";
 import { isOwnStudentQrRequest } from "@/lib/qr/student-access";
 
+export const runtime = "nodejs";
+
 interface RouteParams {
   params: Promise<{
     studentId: string;
@@ -33,8 +35,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const { studentId } = parsedParams.data;
 
   // 1. Cek autentikasi & peran pengguna
-  const { user, profile, authUnavailable } =
-    await getCurrentUserWithProfile();
+  const { user, profile, authUnavailable } = await getCurrentUserWithProfile();
 
   if (authUnavailable) {
     return NextResponse.json(
@@ -57,9 +58,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     profile.role !== "siswa"
   ) {
     return NextResponse.json(
-      {
-        error: "Anda tidak memiliki akses untuk melihat kode QR siswa.",
-      },
+      { error: "Anda tidak memiliki akses untuk melihat kode QR siswa." },
       { status: 403 },
     );
   }
@@ -74,6 +73,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     if (ownerError) {
       console.error("Could not verify student QR ownership", {
         code: ownerError.code,
+        message: ownerError.message,
       });
       return NextResponse.json(
         { error: "Gagal memverifikasi kepemilikan kartu QR." },
@@ -91,9 +91,19 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     authorizedStudentId = ownStudentId;
   }
 
-  // 3. Ambil data siswa
-  const studentClient =
-    profile.role === "siswa" ? createAdminClient() : supabase;
+  // 3. Ambil data siswa (fallback ke supabase biasa jika service role belum diset)
+  let studentClient = supabase;
+  if (profile.role === "siswa") {
+    try {
+      studentClient = createAdminClient();
+    } catch (adminErr) {
+      console.warn(
+        "Admin client unavailable for QR lookup, falling back to session client:",
+        adminErr instanceof Error ? adminErr.message : String(adminErr),
+      );
+    }
+  }
+
   const { data: student, error: studentError } = await studentClient
     .from("students")
     .select("id, class_id, qr_version")
@@ -104,6 +114,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   if (studentError) {
     console.error("Could not load student QR data", {
       code: studentError.code,
+      message: studentError.message,
     });
     return NextResponse.json(
       { error: "Gagal memuat data kartu QR." },
@@ -128,21 +139,19 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     if (!ownedClass) {
       return NextResponse.json(
-        {
-          error:
-            "403 Forbidden: Anda bukan wali kelas dari siswa ini",
-        },
+        { error: "403 Forbidden: Anda bukan wali kelas dari siswa ini" },
         { status: 403 },
       );
     }
   }
 
-  // 5. Tanda tangani payload (HANYA berisi payload bertanda tangan, tanpa NIS / data pribadi)
-  const payload = signPayload(student.id, student.qr_version || 1);
+  // 5. Tanda tangani payload & render QR dalam satu try/catch aman
   const cacheControl =
     profile.role === "siswa" ? "private, no-store" : "private, max-age=3600";
 
   try {
+    const payload = signPayload(student.id, student.qr_version || 1);
+
     if (format.data === "svg") {
       const svg = await QRCode.toString(payload, {
         type: "svg",
@@ -158,7 +167,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       });
     }
 
-    // Default: PNG Buffer
     const buffer = await QRCode.toBuffer(payload, {
       type: "png",
       margin: 1,
@@ -173,8 +181,13 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       },
     });
   } catch (err) {
+    console.error("QR generation failed", err);
     return NextResponse.json(
-      { error: "Gagal membuat kode QR: " + (err instanceof Error ? err.message : String(err)) },
+      {
+        error:
+          "Gagal membuat kode QR: " +
+          (err instanceof Error ? err.message : String(err)),
+      },
       { status: 500 },
     );
   }
