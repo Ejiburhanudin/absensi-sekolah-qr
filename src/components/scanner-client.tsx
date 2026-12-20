@@ -51,11 +51,14 @@ const QRScanner = dynamic(
     }
 
     const scannerModule = await import("@yudiel/react-qr-scanner");
+    // File WASM disajikan dari /public/zxing_reader.wasm. Di production,
+    // CSP wajib memuat 'wasm-unsafe-eval' pada script-src (lihat next.config.ts).
     scannerModule.prepareZXingModule({
       overrides: {
         locateFile: (path: string, prefix: string) =>
           path.endsWith(".wasm") ? "/zxing_reader.wasm" : `${prefix}${path}`,
       },
+      fireImmediately: true,
     });
     return scannerModule.Scanner;
   },
@@ -263,27 +266,41 @@ function parseStudentId(payload: string): string | null {
   return parts[1];
 }
 
-// PERBAIKAN C: kenali error dari detector QR (bukan error kamera).
+// PERBAIKAN C: kenali error dari WebAssembly / CSP (pembaca QR gagal dimuat).
+function isWasmError(message: string): boolean {
+  const text = message.toLowerCase();
+  return (
+    text.includes("webassembly") ||
+    text.includes("wasm") ||
+    text.includes("content security policy")
+  );
+}
+
+// Kenali error dari detector QR (bukan error kamera).
 function isBarcodeDetectorError(message: string): boolean {
   const text = message.toLowerCase();
   return (
     text.includes("barcode detection service unavailable") ||
-    text.includes("barcodedetector")
+    text.includes("barcodedetector") ||
+    isWasmError(message)
   );
 }
 
 function getCameraErrorMessage(kind: string, message: string): string {
+  if (isWasmError(message)) {
+    return "Pembaca QR gagal dimuat di browser ini. Hapus data situs di pengaturan Chrome, muat ulang halaman, lalu coba lagi.";
+  }
   if (isBarcodeDetectorError(message)) {
-    return "Pembaca QR bawaan browser tidak tersedia. Muat ulang halaman (Ctrl+Shift+R) lalu coba lagi.";
+    return "Pembaca QR bawaan browser tidak tersedia. Muat ulang halaman lalu coba lagi.";
   }
 
   switch (kind) {
     case "permission-denied":
-      return "Izin kamera ditolak. Izinkan kamera untuk localhost di pengaturan situs Chrome, lalu pilih Coba lagi.";
+      return "Izin kamera ditolak. Izinkan kamera untuk situs ini di pengaturan Chrome, lalu pilih Coba lagi.";
     case "no-camera":
       return "Kamera tidak ditemukan. Sambungkan kamera atau gunakan Scanner USB.";
     case "in-use":
-      return "Chrome tidak dapat membuka kamera. Periksa izin kamera di Chrome dan Windows, pastikan perangkat terdeteksi, lalu pilih Coba lagi.";
+      return "Chrome tidak dapat membuka kamera. Periksa izin kamera di Chrome dan perangkat, pastikan kamera tidak dipakai aplikasi lain, lalu pilih Coba lagi.";
     case "overconstrained":
       return "Kamera pilihan tidak tersedia. Pilih kamera lain atau gunakan pilihan otomatis.";
     case "insecure-context":
@@ -886,7 +903,7 @@ export function ScannerClient({ isAdmin }: { isAdmin: boolean }) {
 
       if (Date.now() - startedAt >= 10000) {
         setCameraError(
-          "Kamera belum mengirim gambar ke browser. Pilih perangkat kamera lain, periksa izin localhost, lalu coba lagi.",
+          "Kamera belum mengirim gambar ke browser. Pilih perangkat kamera lain, periksa izin kamera untuk situs ini, lalu coba lagi.",
         );
         window.clearInterval(interval);
       }
@@ -1319,9 +1336,9 @@ export function ScannerClient({ isAdmin }: { isAdmin: boolean }) {
                     constraints={cameraConstraints}
                     startTimeoutMs={10000}
                     onError={(error) => {
-                      // PERBAIKAN D: error dari detector QR bukan masalah
-                      // kamera. Jangan jalankan fallback kamera (yang hanya
-                      // me-restart stream); langsung tampilkan pesan jelas.
+                      // PERBAIKAN D: error dari detector QR / WASM bukan
+                      // masalah kamera. Jangan jalankan fallback kamera (yang
+                      // hanya me-restart stream); langsung tampilkan pesan jelas.
                       if (isBarcodeDetectorError(error.message)) {
                         console.error("Detector QR gagal:", error);
                         setCameraError(

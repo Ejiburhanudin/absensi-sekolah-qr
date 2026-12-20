@@ -12,6 +12,30 @@ function preserveResponseCookies(
   return destination;
 }
 
+// Cocokkan path secara tepat: "/kelas" cocok dengan "/kelas" dan "/kelas/..."
+// tetapi TIDAK dengan "/kelas-saya".
+function matchesPath(pathname: string, base: string): boolean {
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
+function matchesAny(pathname: string, bases: string[]): boolean {
+  return bases.some((base) => matchesPath(pathname, base));
+}
+
+// Hanya admin.
+const adminOnlyPaths = [
+  "/siswa",
+  "/kelas",
+  "/jadwal",
+  "/guru",
+  "/pengaturan",
+  "/notifikasi",
+  "/audit",
+];
+
+// Admin, wali kelas, dan guru.
+const teacherPaths = ["/kelas-saya", "/permintaan-absensi"];
+
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   if (pathname === "/demo" && process.env.NODE_ENV === "development") {
@@ -38,31 +62,29 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://dummy.supabase.co";
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "dummy-anon-key";
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL || "https://dummy.supabase.co";
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "dummy-anon-key";
 
-  const supabase = createServerClient<Database>(
-    supabaseUrl,
-    supabaseKey,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value),
-          );
-          response = NextResponse.next({
-            request,
-          });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
-        },
+  const supabase = createServerClient<Database>(supabaseUrl, supabaseKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) =>
+          request.cookies.set(name, value),
+        );
+        response = NextResponse.next({
+          request,
+        });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options),
+        );
       },
     },
-  );
+  });
 
   const {
     data: { user },
@@ -99,7 +121,10 @@ export async function updateSession(request: NextRequest) {
     return response;
   }
 
-  const profile = profileData as unknown as Pick<Profile, "role" | "active"> | null;
+  const profile = profileData as unknown as Pick<
+    Profile,
+    "role" | "active"
+  > | null;
 
   // Jika akun tidak aktif
   if (profile && !profile.active) {
@@ -110,6 +135,12 @@ export async function updateSession(request: NextRequest) {
 
   const role = profile?.role;
 
+  const forbidden = () =>
+    preserveResponseCookies(
+      response,
+      NextResponse.rewrite(new URL("/403", request.url), { status: 403 }),
+    );
+
   // Jika user sudah login dan membuka /login atau root /, redirect ke dashboard
   if ((pathname === "/login" || pathname === "/") && profile?.active) {
     const dashboardUrl = new URL("/dashboard", request.url);
@@ -119,57 +150,32 @@ export async function updateSession(request: NextRequest) {
     );
   }
 
-  // Proteksi rute berbasis role di middleware
-  if (pathname.startsWith("/scanner")) {
+  // Scanner
+  if (matchesPath(pathname, "/scanner")) {
     if (role !== "admin" && role !== "wali_kelas" && role !== "guru") {
-      const forbiddenUrl = new URL("/403", request.url);
-      return preserveResponseCookies(
-        response,
-        NextResponse.rewrite(forbiddenUrl, { status: 403 }),
-      );
+      return forbidden();
     }
   }
 
-  // Admin-only paths
-  const adminOnlyPaths = [
-    "/siswa",
-    "/kelas",
-    "/jadwal",
-    "/guru",
-    "/pengaturan",
-    "/notifikasi",
-    "/audit",
-    "/permintaan-absensi",
-  ];
-  if (adminOnlyPaths.some((p) => pathname.startsWith(p))) {
+  // Rute khusus admin
+  if (matchesAny(pathname, adminOnlyPaths)) {
     if (role !== "admin") {
-      const forbiddenUrl = new URL("/403", request.url);
-      return preserveResponseCookies(
-        response,
-        NextResponse.rewrite(forbiddenUrl, { status: 403 }),
-      );
+      return forbidden();
     }
   }
 
-  // Halaman kelas binaan hanya tersedia untuk admin dan wali kelas.
-  if (pathname.startsWith("/kelas-saya")) {
-    if (role !== "admin" && role !== "wali_kelas") {
-      const forbiddenUrl = new URL("/403", request.url);
-      return preserveResponseCookies(
-        response,
-        NextResponse.rewrite(forbiddenUrl, { status: 403 }),
-      );
+  // Kelas saya dan permintaan koreksi absensi: admin, wali kelas, guru.
+  // Pembatasan data per kelas tetap ditegakkan oleh halaman/RLS.
+  if (matchesAny(pathname, teacherPaths)) {
+    if (role !== "admin" && role !== "wali_kelas" && role !== "guru") {
+      return forbidden();
     }
   }
 
   // Guru dan wali kelas dapat mengabsen kelas yang ditugaskan.
-  if (pathname.startsWith("/absensi-manual")) {
+  if (matchesPath(pathname, "/absensi-manual")) {
     if (role !== "guru" && role !== "wali_kelas") {
-      const forbiddenUrl = new URL("/403", request.url);
-      return preserveResponseCookies(
-        response,
-        NextResponse.rewrite(forbiddenUrl, { status: 403 }),
-      );
+      return forbidden();
     }
   }
 
