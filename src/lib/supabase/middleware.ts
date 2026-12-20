@@ -26,7 +26,6 @@ function matchesAny(pathname: string, bases: string[]): boolean {
 const adminOnlyPaths = [
   "/siswa",
   "/kelas",
-  "/jadwal",
   "/guru",
   "/pengaturan",
   "/notifikasi",
@@ -34,7 +33,7 @@ const adminOnlyPaths = [
 ];
 
 // Admin, wali kelas, dan guru.
-const teacherPaths = ["/kelas-saya", "/permintaan-absensi"];
+const teacherPaths = ["/kelas-saya", "/permintaan-absensi", "/jadwal"];
 
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -164,7 +163,7 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
-  // Kelas saya dan permintaan koreksi absensi: admin, wali kelas, guru.
+  // Kelas saya, permintaan koreksi absensi, dan jadwal: admin, wali kelas, guru.
   // Pembatasan data per kelas tetap ditegakkan oleh halaman/RLS.
   if (matchesAny(pathname, teacherPaths)) {
     if (role !== "admin" && role !== "wali_kelas" && role !== "guru") {
