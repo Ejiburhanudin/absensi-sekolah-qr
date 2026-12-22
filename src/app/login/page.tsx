@@ -45,8 +45,8 @@ export default async function LoginPage() {
 
   return (
     <main className="flex min-h-screen w-full items-center justify-center bg-gradient-to-b from-[#b9bec4] via-[#d5d9de] to-[#cfd3d8] px-4 py-8">
-      <div className="grid w-full max-w-6xl gap-6 rounded-2xl bg-white p-5 shadow-[0_12px_32px_rgba(0,0,0,0.14)] sm:p-8 lg:grid-cols-2 lg:items-stretch lg:gap-8">
-        <section className="mx-auto w-full max-w-[460px] py-5 sm:py-8">
+      <div className="grid w-full min-w-0 grid-cols-1 gap-6 rounded-2xl bg-white p-5 shadow-[0_12px_32px_rgba(0,0,0,0.14)] sm:p-8 lg:grid-cols-2 lg:items-stretch lg:gap-8">
+        <section className="mx-auto w-full min-w-0 max-w-[460px] py-5 sm:py-8">
           <div className="flex flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-4">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1">
               {BRAND_CONFIG.logoUrl ? (

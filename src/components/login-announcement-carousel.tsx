@@ -39,7 +39,7 @@ export function LoginAnnouncementCarousel({
   }
 
   return (
-    <aside className="flex min-h-[430px] flex-col rounded-2xl bg-gradient-to-br from-[#3655a5] to-[#168fac] p-5 text-white shadow-lg sm:p-7">
+    <aside className="flex min-h-[430px] min-w-0 flex-col rounded-2xl bg-gradient-to-br from-[#3655a5] to-[#168fac] p-5 text-white shadow-lg sm:p-7">
       <header className="flex items-center gap-3 border-b border-white/20 pb-4">
         <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20">
           <Bell aria-hidden="true" className="h-5 w-5" />
