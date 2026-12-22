@@ -6,8 +6,10 @@ import {
   addHoliday,
   deleteHoliday,
   importHolidays,
+  savePublicLoginContent,
   saveAttendanceSettings,
 } from "./actions";
+import { DEFAULT_PUBLIC_LOGIN_CONTENT } from "@/types/password-recovery";
 
 export const metadata = {
   title: "Pengaturan | Absensi Sekolah QR",
@@ -25,6 +27,7 @@ const weekdays = [
 
 const statusMessages: Record<string, string> = {
   "settings-saved": "Pengaturan sekolah berhasil disimpan.",
+  "public-info-saved": "Informasi login dan kebijakan cookie berhasil diperbarui.",
   "holiday-saved": "Hari libur berhasil ditambahkan.",
   "holiday-deleted": "Hari libur berhasil dihapus.",
   "holidays-imported": "Daftar hari libur berhasil diimpor.",
@@ -32,6 +35,8 @@ const statusMessages: Record<string, string> = {
 const settingsErrorMessages: Record<string, string> = {
   "settings-invalid":
     "Pengaturan belum disimpan. Gunakan format jam 24 jam HH:MM (00:00–23:59) dan urutkan: mulai masuk < batas tepat waktu < akhir jam masuk ≤ mulai jam pulang. Periksa juga isian lainnya.",
+  "public-info-invalid":
+    "Informasi sistem dan kebijakan cookie wajib diisi dan maksimal 10.000 karakter per bagian.",
 };
 
 export default async function PengaturanPage({
@@ -44,9 +49,15 @@ export default async function PengaturanPage({
   const [
     { data: settingsData, error: settingsError },
     { data: holidays, error: holidaysError },
+    { data: publicContent, error: publicContentError },
   ] = await Promise.all([
     supabase.from("attendance_settings").select("*").eq("id", true).maybeSingle(),
     supabase.from("holidays").select("date, name").order("date", { ascending: false }).limit(200),
+    supabase
+      .from("public_login_content")
+      .select("system_info, cookie_policy")
+      .eq("id", true)
+      .maybeSingle(),
   ]);
   if (settingsError) {
     throw new Error(`Gagal membaca pengaturan sekolah: ${settingsError.message}`);
@@ -54,6 +65,12 @@ export default async function PengaturanPage({
   if (holidaysError) {
     throw new Error(`Gagal membaca daftar hari libur: ${holidaysError.message}`);
   }
+  if (publicContentError) {
+    throw new Error(
+      `Gagal membaca informasi halaman login: ${publicContentError.message}`,
+    );
+  }
+  const loginContent = publicContent ?? DEFAULT_PUBLIC_LOGIN_CONTENT;
 
   const settings = settingsData ?? {
     school_name: "SMP NEGERI 1 INDONESIA",
@@ -230,6 +247,31 @@ export default async function PengaturanPage({
         </button>
       </form>
 
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+        <SectionHeading
+          title="Informasi sistem & kebijakan cookie"
+          description="Teks ini tampil pada halaman publik dan diperbarui langsung untuk pengunjung yang sedang membuka halaman informasi."
+        />
+        <form action={savePublicLoginContent} className="space-y-4">
+          <TextAreaField
+            label="Informasi sistem"
+            name="system_info"
+            value={loginContent.system_info}
+          />
+          <TextAreaField
+            label="Kebijakan cookie"
+            name="cookie_policy"
+            value={loginContent.cookie_policy}
+          />
+          <button
+            className="inline-flex h-11 items-center justify-center rounded-xl bg-foreground px-5 text-sm font-semibold text-background hover:opacity-90"
+            type="submit"
+          >
+            Simpan informasi publik
+          </button>
+        </form>
+      </section>
+
       <section className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
@@ -391,6 +433,32 @@ function TimeField({
         title="Masukkan waktu 24 jam dengan format HH:MM, misalnya 13:00."
         type="text"
       />
+    </label>
+  );
+}
+
+function TextAreaField({
+  label,
+  name,
+  value,
+}: {
+  label: string;
+  name: string;
+  value: string;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="block text-sm font-semibold text-foreground">{label}</span>
+      <textarea
+        className="min-h-36 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
+        maxLength={10000}
+        name={name}
+        required
+        defaultValue={value}
+      />
+      <span className="block text-xs text-muted-foreground">
+        Maksimal 10.000 karakter.
+      </span>
     </label>
   );
 }

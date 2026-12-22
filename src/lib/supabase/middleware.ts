@@ -95,7 +95,14 @@ export async function updateSession(request: NextRequest) {
     if (authError?.name === "AuthRetryableFetchError") {
       return response;
     }
-    if (pathname !== "/login" && pathname !== "/403") {
+    const publicPaths = [
+      "/login",
+      "/403",
+      "/lupa-sandi",
+      "/reset-sandi",
+      "/informasi-sistem",
+    ];
+    if (!publicPaths.includes(pathname)) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("redirectTo", pathname);
       return preserveResponseCookies(

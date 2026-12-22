@@ -21,6 +21,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
+import { getCorrectionRequestNotificationCountAction } from "@/app/actions/attendance-corrections";
 import type { NavItem } from "@/lib/navigation";
 import {
   PROFILE_PHOTO_UPDATED_EVENT,
@@ -36,7 +37,7 @@ interface DashboardNavProps {
   userEmail?: string;
   announcementUnreadCount?: number;
   studentNotificationUnreadCount?: number;
-  correctionRequestUnreadCount?: number;
+  correctionRequestNotificationCount?: number;
   children: React.ReactNode;
 }
 
@@ -62,11 +63,14 @@ export function DashboardNav({
   userEmail,
   announcementUnreadCount = 0,
   studentNotificationUnreadCount = 0,
-  correctionRequestUnreadCount = 0,
+  correctionRequestNotificationCount = 0,
   children,
 }: DashboardNavProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [liveCorrectionRequestCount, setLiveCorrectionRequestCount] = useState(
+    correctionRequestNotificationCount,
+  );
   const [profilePhotoUpdate, setProfilePhotoUpdate] = useState<{
     ownerId: string;
     photoDataUrl: string | null;
@@ -98,6 +102,36 @@ export function DashboardNav({
       );
     };
   }, [profilePhotoKey]);
+
+  useEffect(() => {
+    if (
+      profile?.role !== "admin" &&
+      profile?.role !== "guru" &&
+      profile?.role !== "wali_kelas"
+    ) {
+      return;
+    }
+
+    let active = true;
+    const refreshCount = async () => {
+      try {
+        const count = await getCorrectionRequestNotificationCountAction();
+        if (active) setLiveCorrectionRequestCount(count);
+      } catch (error) {
+        console.error("Could not refresh correction request notifications", error);
+      }
+    };
+
+    void refreshCount();
+    const intervalId = window.setInterval(() => {
+      void refreshCount();
+    }, 15_000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [profile?.id, profile?.role]);
 
   const roleLabel =
     profile?.role === "admin"
@@ -200,7 +234,7 @@ export function DashboardNav({
                 : item.href === "/pemberitahuan"
                   ? studentNotificationUnreadCount
                   : item.href === "/permintaan-absensi"
-                    ? correctionRequestUnreadCount
+                    ? liveCorrectionRequestCount
                   : 0;
             const unreadLabel =
               item.href === "/pengumuman-siswa"
@@ -227,7 +261,12 @@ export function DashboardNav({
                 <span>{item.title}</span>
                 {unreadCount > 0 && (
                   <span
-                    aria-label={`${unreadCount} ${unreadLabel} belum dibaca`}
+                    aria-label={
+                      item.href === "/permintaan-absensi" &&
+                      profile?.role === "admin"
+                        ? `${unreadCount} permintaan koreksi menunggu peninjauan`
+                        : `${unreadCount} ${unreadLabel} belum dibaca`
+                    }
                     className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
                   >
                     {unreadCount > 99 ? "99+" : unreadCount}

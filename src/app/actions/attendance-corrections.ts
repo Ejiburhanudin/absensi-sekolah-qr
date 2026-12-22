@@ -17,6 +17,53 @@ export type CorrectionActionResult = {
   error?: string;
 };
 
+export async function getCorrectionRequestNotificationCountAction(): Promise<number> {
+  const { user, profile } = await requireRole(["admin", "guru", "wali_kelas"]);
+  const supabase = await createClient();
+
+  if (profile.role === "admin") {
+    const { count, error } = await supabase
+      .from("attendance_correction_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+    if (error) {
+      throw new Error(
+        `Gagal menghitung permintaan koreksi yang menunggu: ${error.message}`,
+      );
+    }
+    return count ?? 0;
+  }
+
+  const { data: pendingRequests, error: requestsError } = await supabase
+    .from("attendance_correction_requests")
+    .select("id")
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (requestsError) {
+    throw new Error(
+      `Gagal menghitung permintaan koreksi yang belum dibaca: ${requestsError.message}`,
+    );
+  }
+
+  const requestIds = (pendingRequests ?? []).map((request) => request.id);
+  if (requestIds.length === 0) return 0;
+
+  const { data: reads, error: readsError } = await supabase
+    .from("attendance_correction_request_reads")
+    .select("request_id")
+    .eq("user_id", user.id)
+    .in("request_id", requestIds);
+  if (readsError) {
+    throw new Error(
+      `Gagal membaca status baca permintaan koreksi: ${readsError.message}`,
+    );
+  }
+
+  const readIds = new Set((reads ?? []).map((read) => read.request_id));
+  return requestIds.filter((requestId) => !readIds.has(requestId)).length;
+}
+
 export async function markAttendanceCorrectionRequestsReadAction(
   requestIds: string[],
 ): Promise<CorrectionActionResult> {

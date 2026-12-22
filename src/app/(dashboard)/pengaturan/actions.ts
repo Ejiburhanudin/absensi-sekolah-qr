@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isAttendanceClockOrderValid } from "@/lib/attendance/settings";
+import { publicLoginContentSchema } from "@/types/password-recovery";
 
 const timeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "Format jam harus HH:MM.");
 
@@ -56,6 +57,33 @@ const holidaySchema = z.object({
   date: z.iso.date(),
   name: z.string().trim().min(1).max(150),
 });
+
+export async function savePublicLoginContent(formData: FormData) {
+  await requireRole(["admin"]);
+  const parsed = publicLoginContentSchema.safeParse({
+    system_info: formData.get("system_info"),
+    cookie_policy: formData.get("cookie_policy"),
+  });
+  if (!parsed.success) {
+    redirect("/pengaturan?status=public-info-invalid");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("public_login_content")
+    .update({
+      ...parsed.data,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", true);
+  if (error) {
+    throw new Error(`Gagal menyimpan informasi halaman login: ${error.message}`);
+  }
+
+  revalidatePath("/informasi-sistem");
+  revalidatePath("/login");
+  redirect("/pengaturan?status=public-info-saved");
+}
 
 export async function saveAttendanceSettings(formData: FormData) {
   await requireRole(["admin"]);

@@ -321,6 +321,27 @@ export type Database = {
         };
         Relationships: [];
       };
+      public_login_content: {
+        Row: {
+          id: boolean;
+          system_info: string;
+          cookie_policy: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          system_info: string;
+          cookie_policy: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          system_info?: string;
+          cookie_policy?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       attendance: {
         Row: {
           id: string;

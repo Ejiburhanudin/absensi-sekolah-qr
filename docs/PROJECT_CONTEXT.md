@@ -60,6 +60,7 @@ kehadiran menurut kelas dan tanggal serta menuju absensi manual atau scanner QR.
 | `classes`             | Kelas (misal: 7A, 8B). Relasi ke tahun ajaran dan wali kelas.              |
 | `students`            | Data siswa: nama, NIS, kelas, nomor WA orang tua.                          |
 | `attendance_settings` | Pengaturan waktu absensi, notifikasi, dan template pesan WhatsApp.         |
+| `public_login_content` | Informasi sistem dan kebijakan cookie yang dapat diperbarui admin dan dibaca publik. |
 | `attendance`          | Rekaman absensi: satu baris per siswa per hari.                            |
 | `attendance_correction_requests` | Permintaan perubahan status absensi dari siswa dan keputusan admin. |
 | `class_schedules` | Jadwal mata pelajaran per kelas, hari, dan jam pelajaran. |
@@ -120,6 +121,15 @@ kehadiran menurut kelas dan tanggal serta menuju absensi manual atau scanner QR.
   reset dibuat secara acak kuat dan hanya ditampilkan sekali pada layar admin.
   Reset segera membatalkan kata sandi lama; admin harus menyalin dan
   menyampaikan kata sandi baru kepada guru.
+- Guru, wali kelas, dan admin dapat meminta tautan reset sandi melalui `/lupa-sandi`
+  menggunakan email akun. Tautan Supabase mengarah ke `/reset-sandi`; URL aplikasi
+  harus didaftarkan pada Redirect URLs Supabase Auth dan pengiriman email Auth
+  harus dikonfigurasi. Siswa masuk menggunakan NIS tanpa email yang dapat
+  menerima pesan, sehingga reset siswa dilakukan admin dari menu Siswa.
+- Konten Informasi Sistem dan Kebijakan Cookie untuk halaman login dikelola admin
+  dari `/pengaturan`, disimpan di `public_login_content`, dapat dibaca publik,
+  dan dikirim ke halaman `/informasi-sistem` melalui Supabase Realtime. Terapkan
+  migration `20261222100000_public_login_content.sql` terlebih dahulu.
 - Siswa hanya dapat meminta koreksi untuk catatan absensinya sendiri. Hanya ada
   satu permintaan pending per catatan. Admin menerima/menolak permintaan;
   guru/wali kelas juga dapat menerima/menolak permintaan untuk siswa di kelas
@@ -134,6 +144,10 @@ kehadiran menurut kelas dan tanggal serta menuju absensi manual atau scanner QR.
   dapat memiliki tenggat. Guru dan wali kelas dapat membuat, mengubah, dan
   menghapus konten miliknya sendiri untuk kelas yang ditugaskan; mereka tidak
   dapat menerbitkan konten seluruh sekolah atau mengubah konten buatan admin.
+  Maksimal 10 pengumuman terbit untuk seluruh sekolah terbaru tampil di panel
+  carousel samping halaman `/login`; pengumuman kelas, draf, dan tugas tidak
+  ditampilkan di panel publik. Admin dapat menggeser kartu atau memakai tombol
+  navigasi carousel.
   Siswa melihat konten terbit yang sesuai kelasnya di `/pengumuman-siswa`; RLS
   menyembunyikan draf dan konten kelas lain. Terapkan migration
   `20261206190000_teacher_announcements.sql` untuk mengaktifkan akses guru.
@@ -151,6 +165,9 @@ kehadiran menurut kelas dan tanggal serta menuju absensi manual atau scanner QR.
   halaman `/permintaan-absensi` dibuka. Status baca disimpan per pengguna dan
   permintaan pada `attendance_correction_request_reads`; terapkan migration
   `20261210100000_teacher_correction_request_reads.sql`.
+- Admin melihat badge jumlah permintaan yang masih menunggu peninjauan. Badge
+  permintaan koreksi admin dan guru diperbarui otomatis setiap 15 detik selama
+  halaman dashboard terbuka.
 - Keputusan admin atas permintaan koreksi membuat notifikasi permanen di
   `student_notifications`. Siswa membuka `/pemberitahuan` dan menandainya
   dibaca sendiri; identitas pemilik ditentukan dari sesi Auth, bukan ID yang

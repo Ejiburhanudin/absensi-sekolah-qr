@@ -110,6 +110,7 @@ export async function saveSchoolAnnouncementAction(
 
   revalidatePath("/pengumuman");
   revalidatePath("/pengumuman-siswa");
+  revalidatePath("/login");
   revalidatePath("/dashboard");
   return {
     success: true,
@@ -147,6 +148,7 @@ export async function deleteSchoolAnnouncementAction(
 
   revalidatePath("/pengumuman");
   revalidatePath("/pengumuman-siswa");
+  revalidatePath("/login");
   revalidatePath("/dashboard");
   return { success: true, message: "Pengumuman berhasil dihapus." };
 }

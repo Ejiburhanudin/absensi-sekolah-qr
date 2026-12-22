@@ -28,7 +28,7 @@ export default async function DashboardLayout({
   const navItems = getNavItemsByRole(profile.role);
   let announcementUnreadCount = 0;
   let studentNotificationUnreadCount = 0;
-  let correctionRequestUnreadCount = 0;
+  let correctionRequestNotificationCount = 0;
   let profilePhotoKey: string | undefined;
   let profilePhotoEndpoint: string | undefined;
 
@@ -92,6 +92,18 @@ export default async function DashboardLayout({
         ).length;
       }
     }
+  } else if (profile.role === "admin") {
+    const supabase = await createClient();
+    const { count, error } = await supabase
+      .from("attendance_correction_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+    if (error) {
+      throw new Error(
+        `Gagal menghitung permintaan koreksi yang menunggu: ${error.message}`,
+      );
+    }
+    correctionRequestNotificationCount = count ?? 0;
   } else if (profile.role === "guru" || profile.role === "wali_kelas") {
     profilePhotoKey = user.id;
     profilePhotoEndpoint = "/api/profile/photo";
@@ -122,7 +134,7 @@ export default async function DashboardLayout({
       }
 
       const readIds = new Set((reads ?? []).map((read) => read.request_id));
-      correctionRequestUnreadCount = requestIds.filter(
+      correctionRequestNotificationCount = requestIds.filter(
         (requestId) => !readIds.has(requestId),
       ).length;
     }
@@ -137,7 +149,7 @@ export default async function DashboardLayout({
       userEmail={user.email}
       announcementUnreadCount={announcementUnreadCount}
       studentNotificationUnreadCount={studentNotificationUnreadCount}
-      correctionRequestUnreadCount={correctionRequestUnreadCount}
+      correctionRequestNotificationCount={correctionRequestNotificationCount}
     >
       {children}
     </DashboardNav>
