@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { verifyCaptcha } from "@/lib/captcha";
 import {
   checkRateLimitByKey,
   getClientAddress,
@@ -28,6 +29,14 @@ export async function loginAction(
     return {
       success: false,
       error: `Terlalu banyak percobaan masuk. Coba lagi dalam ${rateLimit.retryAfterSeconds} detik.`,
+    };
+  }
+
+  // Captcha diperiksa sebelum email/kata sandi dikirim ke Supabase
+  if (!(await verifyCaptcha(formData.get("captcha")))) {
+    return {
+      success: false,
+      error: "Kode captcha salah atau kedaluwarsa. Masukkan kode yang baru.",
     };
   }
 

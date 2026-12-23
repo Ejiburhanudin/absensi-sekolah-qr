@@ -44,11 +44,11 @@ export default async function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-gradient-to-b from-[#b9bec4] via-[#d5d9de] to-[#cfd3d8] px-4 py-8">
-      <div className="grid w-full min-w-0 grid-cols-1 gap-6 rounded-2xl bg-white p-5 shadow-[0_12px_32px_rgba(0,0,0,0.14)] sm:p-8 lg:grid-cols-2 lg:items-stretch lg:gap-8">
-        <section className="mx-auto w-full min-w-0 max-w-[460px] py-5 sm:py-8">
-          <div className="flex flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-4">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1">
+    <main className="flex min-h-screen w-full items-center justify-center bg-gradient-to-b from-[#b9bec4] via-[#d5d9de] to-[#cfd3d8] px-3 py-4 sm:px-4 sm:py-8">
+      <div className="grid w-full min-w-0 max-w-[94rem] grid-cols-1 gap-6 rounded-2xl bg-white p-4 shadow-[0_12px_32px_rgba(0,0,0,0.14)] sm:p-8 lg:min-h-[min(54rem,calc(100vh-4rem))] lg:grid-cols-2 lg:items-stretch lg:gap-12">
+        <section className="mx-auto w-full min-w-0 max-w-[460px] py-2 sm:py-8 lg:flex lg:max-w-[600px] lg:flex-col lg:justify-center">
+          <div className="flex flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-5">
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1">
               {BRAND_CONFIG.logoUrl ? (
                 <img
                   src={BRAND_CONFIG.logoUrl}
@@ -56,30 +56,31 @@ export default async function LoginPage() {
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#0b4f8a] text-white">
-                  <QrCode className="h-9 w-9" />
+                <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-[#0b4f8a] text-white">
+                  <QrCode className="h-11 w-11" />
                 </div>
               )}
             </div>
 
             <div className="text-center leading-tight sm:text-left">
-              <p className="text-lg font-medium tracking-wide text-[#249647] sm:text-[21px]">
+              <p className="text-2xl font-medium tracking-wide text-[#249647] sm:text-[28px]">
                 {BRAND_CONFIG.brandLine1}
               </p>
-              <p className="mt-0.5 text-xl font-extrabold tracking-tight text-[#0d4a8a] sm:text-2xl">
+              <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-[#0d4a8a] sm:text-4xl">
                 {BRAND_CONFIG.brandLine2}
               </p>
             </div>
           </div>
 
-          <div className="mt-9">
+          {/* memperbesar label, input, dan tombol di dalam LoginForm */}
+          <div className="mt-6 sm:mt-9 [&_button]:text-base [&_input]:text-base [&_label]:text-base">
             <LoginForm />
           </div>
 
           <div className="mt-4 text-center">
             <a
               href={BRAND_CONFIG.forgotPasswordHref}
-              className="text-xs font-medium text-[#d4881c] transition-colors hover:text-[#b06d0e] hover:underline"
+              className="text-base font-medium text-[#d4881c] transition-colors hover:text-[#b06d0e] hover:underline"
             >
               {BRAND_CONFIG.forgotPasswordText}
             </a>
@@ -88,7 +89,7 @@ export default async function LoginPage() {
           <div className="mt-7 border-t border-zinc-200 pt-5 text-center">
             <a
               href={BRAND_CONFIG.footerHref}
-              className="text-xs font-medium text-[#d4881c] hover:underline"
+              className="text-sm font-medium text-[#d4881c] hover:underline"
             >
               {BRAND_CONFIG.footerText}
             </a>
